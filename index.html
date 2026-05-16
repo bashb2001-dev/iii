@@ -1,0 +1,1108 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ChebyKAN-Transformer for Multi-Source Indoor Positioning</title>
+  <meta name="description" content="基于智能移动终端的多模态室内定位技术研究 — ChebyKAN-Transformer 混合模型与物理感知损失函数" />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Source+Serif+4:ital,opsz,wght@0,8..60,300;0,8..60,400;0,8..60,600;1,8..60,400&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet" />
+
+  <style>
+    :root {
+      --ink: #14182b;
+      --ink-soft: #2c3257;
+      --paper: #f8f6f2;
+      --paper-warm: #f1ede4;
+      --rule: #d8d2c4;
+      --accent: #1e2761;
+      --accent-light: #3a4694;
+      --hot: #c95830;
+      --hot-soft: #e8a586;
+      --olive: #5b6e3f;
+      --olive-soft: #b4c094;
+      --muted: #6b6759;
+      --hairline: rgba(20, 24, 43, 0.08);
+      --hairline-strong: rgba(20, 24, 43, 0.18);
+      --f-display: 'Space Grotesk', sans-serif;
+      --f-serif: 'Source Serif 4', Georgia, serif;
+      --f-mono: 'JetBrains Mono', 'SF Mono', Menlo, monospace;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+    body {
+      font-family: var(--f-serif);
+      font-size: 17px; line-height: 1.65;
+      color: var(--ink); background: var(--paper);
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+    }
+    nav.top {
+      position: sticky; top: 0; z-index: 100;
+      background: rgba(248, 246, 242, 0.92);
+      backdrop-filter: saturate(180%) blur(10px);
+      -webkit-backdrop-filter: saturate(180%) blur(10px);
+      border-bottom: 1px solid var(--hairline);
+    }
+    nav.top .wrap {
+      max-width: 1180px; margin: 0 auto;
+      padding: 14px 32px;
+      display: flex; align-items: center; justify-content: space-between; gap: 32px;
+    }
+    nav.top .brand {
+      font-family: var(--f-display); font-weight: 600;
+      font-size: 14px; letter-spacing: 0.02em; color: var(--accent);
+    }
+    nav.top ul {
+      display: flex; gap: 28px; list-style: none;
+      font-family: var(--f-display); font-size: 13px; font-weight: 500;
+      letter-spacing: 0.06em; text-transform: uppercase;
+    }
+    nav.top ul a { color: var(--muted); text-decoration: none; transition: color 0.2s; }
+    nav.top ul a:hover { color: var(--accent); }
+    @media (max-width: 760px) { nav.top ul { display: none; } }
+
+    /* HERO */
+    section.hero {
+      position: relative;
+      padding: 100px 32px 80px;
+      max-width: 1180px; margin: 0 auto;
+    }
+    .hero .label {
+      font-family: var(--f-display); font-size: 12px; font-weight: 500;
+      letter-spacing: 0.18em; text-transform: uppercase;
+      color: var(--accent); margin-bottom: 28px;
+      display: flex; align-items: center; gap: 16px;
+    }
+    .hero .label::after {
+      content: ''; flex: 1; max-width: 200px;
+      height: 1px; background: var(--hairline-strong);
+    }
+    .hero h1 {
+      font-family: var(--f-serif); font-weight: 300;
+      font-size: clamp(38px, 5.8vw, 76px);
+      line-height: 1.05; letter-spacing: -0.02em;
+      color: var(--ink); margin-bottom: 18px; max-width: 1050px;
+    }
+    .hero h1 em { font-style: italic; color: var(--accent); font-weight: 400; }
+    .hero .subtitle-en {
+      font-family: var(--f-display);
+      font-size: clamp(15px, 1.4vw, 19px); font-weight: 400;
+      color: var(--muted); letter-spacing: 0.01em;
+      max-width: 900px; margin-bottom: 36px;
+    }
+    .hero .authors {
+      display: flex; flex-wrap: wrap; align-items: baseline;
+      gap: 12px 28px;
+      font-family: var(--f-display); font-size: 15px;
+      color: var(--ink-soft); margin-bottom: 14px;
+    }
+    .hero .authors span.role {
+      font-size: 11px; letter-spacing: 0.15em; text-transform: uppercase;
+      color: var(--muted); margin-right: 8px;
+    }
+    .hero .affil {
+      font-family: var(--f-serif); font-style: italic;
+      font-size: 15px; color: var(--muted); margin-bottom: 48px;
+    }
+    .hero .stats {
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 0;
+      border-top: 1px solid var(--hairline-strong);
+      border-bottom: 1px solid var(--hairline-strong);
+    }
+    .hero .stat { padding: 28px 24px; border-right: 1px solid var(--hairline); position: relative; }
+    .hero .stat:last-child { border-right: none; }
+    .hero .stat .v {
+      font-family: var(--f-display);
+      font-size: clamp(32px, 4vw, 48px); font-weight: 600;
+      color: var(--hot); line-height: 1; letter-spacing: -0.02em;
+    }
+    .hero .stat .v sup {
+      font-family: var(--f-serif);
+      font-size: 0.45em; font-weight: 400;
+      color: var(--muted); vertical-align: super; margin-left: 2px;
+    }
+    .hero .stat .k {
+      font-family: var(--f-display);
+      font-size: 11px; font-weight: 500;
+      letter-spacing: 0.12em; text-transform: uppercase;
+      color: var(--muted); margin-top: 10px;
+    }
+    .hero .stat .note {
+      font-family: var(--f-serif); font-size: 13px;
+      font-style: italic; color: var(--muted); margin-top: 6px;
+    }
+    @media (max-width: 760px) {
+      .hero .stats { grid-template-columns: repeat(2, 1fr); }
+      .hero .stat:nth-child(2) { border-right: none; }
+      .hero .stat:nth-child(1), .hero .stat:nth-child(2) { border-bottom: 1px solid var(--hairline); }
+    }
+
+    /* BLOCK */
+    section.block { padding: 90px 32px; max-width: 1180px; margin: 0 auto; }
+    section.block.alt { background: var(--paper-warm); max-width: none; padding: 90px 32px; }
+    section.block.alt > .inner { max-width: 1180px; margin: 0 auto; }
+
+    .section-head {
+      display: grid; grid-template-columns: 200px 1fr; gap: 60px;
+      align-items: baseline; margin-bottom: 60px; padding-bottom: 24px;
+      border-bottom: 1px solid var(--hairline-strong);
+    }
+    .section-head .num {
+      font-family: var(--f-display); font-size: 13px; font-weight: 500;
+      letter-spacing: 0.2em; color: var(--accent);
+    }
+    .section-head h2 {
+      font-family: var(--f-serif); font-weight: 300;
+      font-size: clamp(28px, 3.5vw, 44px); line-height: 1.1;
+      letter-spacing: -0.015em; color: var(--ink);
+    }
+    .section-head h2 em { font-style: italic; color: var(--accent); font-weight: 400; }
+    @media (max-width: 760px) { .section-head { grid-template-columns: 1fr; gap: 12px; } }
+
+    .text-grid { display: grid; grid-template-columns: 200px 1fr; gap: 60px; }
+    .text-grid .marker {
+      font-family: var(--f-display); font-size: 11px; font-weight: 500;
+      letter-spacing: 0.2em; text-transform: uppercase;
+      color: var(--muted); padding-top: 8px;
+    }
+    .text-grid p { font-size: 18px; line-height: 1.7; color: var(--ink); max-width: 760px; }
+    .text-grid p + p { margin-top: 18px; }
+    .text-grid strong { font-weight: 600; color: var(--accent); }
+    @media (max-width: 760px) {
+      .text-grid { grid-template-columns: 1fr; gap: 16px; }
+      .text-grid p { font-size: 17px; }
+    }
+
+    /* ARCH */
+    .arch-svg-wrap { background: white; border: 1px solid var(--hairline); padding: 32px; overflow-x: auto; }
+    .arch-svg-wrap svg { display: block; margin: 0 auto; max-width: 100%; height: auto; }
+    .arch-caption {
+      font-family: var(--f-serif); font-style: italic;
+      font-size: 14px; color: var(--muted); text-align: center;
+      margin-top: 16px; max-width: 720px; margin-left: auto; margin-right: auto;
+    }
+
+    /* CONTRIBUTIONS */
+    .contribution-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 32px; }
+    .contribution { display: flex; gap: 20px; padding: 4px 0; }
+    .contribution .num {
+      font-family: var(--f-display); font-size: 36px; font-weight: 600;
+      color: var(--hot); line-height: 1; flex-shrink: 0; width: 56px;
+    }
+    .contribution .body h4 {
+      font-family: var(--f-serif); font-size: 19px; font-weight: 600;
+      color: var(--accent); margin-bottom: 8px; letter-spacing: -0.01em;
+    }
+    .contribution .body p { font-size: 15px; line-height: 1.65; color: var(--ink-soft); }
+    @media (max-width: 760px) { .contribution-grid { grid-template-columns: 1fr; } }
+
+    /* DATASETS */
+    .dataset-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; }
+    .dataset-card { background: white; border: 1px solid var(--hairline-strong); padding: 28px; position: relative; }
+    .dataset-card .num {
+      font-family: var(--f-display); font-size: 12px; font-weight: 500;
+      letter-spacing: 0.15em; color: var(--muted); margin-bottom: 14px;
+    }
+    .dataset-card h3 {
+      font-family: var(--f-serif); font-size: 22px; font-weight: 600;
+      color: var(--accent); margin-bottom: 6px; letter-spacing: -0.01em;
+    }
+    .dataset-card .role {
+      font-family: var(--f-display); font-size: 11px; font-weight: 500;
+      letter-spacing: 0.12em; text-transform: uppercase;
+      color: var(--olive); margin-bottom: 16px;
+    }
+    .dataset-card .meta { list-style: none; font-size: 14px; color: var(--ink-soft); }
+    .dataset-card .meta li {
+      padding: 6px 0; border-bottom: 1px dashed var(--hairline);
+      display: flex; justify-content: space-between; gap: 12px;
+    }
+    .dataset-card .meta li:last-child { border-bottom: none; }
+    .dataset-card .meta .k {
+      font-family: var(--f-display); font-size: 11px;
+      letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted);
+    }
+    .dataset-card .meta .v {
+      font-family: var(--f-mono); font-size: 13px;
+      color: var(--ink); font-weight: 500;
+    }
+    @media (max-width: 900px) { .dataset-grid { grid-template-columns: 1fr; } }
+
+    /* SIGNALS */
+    .signal-tabs {
+      display: flex; gap: 0;
+      border-bottom: 1px solid var(--hairline-strong);
+      margin-bottom: 32px; flex-wrap: wrap;
+    }
+    .signal-tab {
+      font-family: var(--f-display); font-size: 13px; font-weight: 500;
+      letter-spacing: 0.06em; text-transform: uppercase;
+      color: var(--muted); background: none; border: none;
+      padding: 16px 24px; cursor: pointer;
+      border-bottom: 2px solid transparent;
+      transition: all 0.2s; margin-bottom: -1px;
+    }
+    .signal-tab:hover { color: var(--ink); }
+    .signal-tab.active { color: var(--accent); border-bottom-color: var(--hot); }
+    .signal-tab .badge {
+      font-family: var(--f-mono); font-size: 10px; font-weight: 400;
+      color: var(--muted); margin-left: 8px; letter-spacing: 0; text-transform: none;
+    }
+    .signal-panels { position: relative; }
+    .signal-panel { display: none; }
+    .signal-panel.active { display: block; }
+    .signal-panel .meta-line {
+      display: flex; align-items: baseline; gap: 16px 32px;
+      font-family: var(--f-display); font-size: 12px;
+      letter-spacing: 0.06em; color: var(--muted);
+      margin-bottom: 24px; flex-wrap: wrap;
+    }
+    .signal-panel .meta-line strong { color: var(--accent); font-weight: 600; margin-right: 4px; }
+    .signal-row { display: grid; grid-template-columns: 1fr; gap: 0; background: white; border: 1px solid var(--hairline); }
+    .signal-figure { padding: 20px 24px; border-bottom: 1px solid var(--hairline); }
+    .signal-figure:last-child { border-bottom: none; }
+    .signal-figure .head {
+      display: flex; align-items: baseline; justify-content: space-between;
+      margin-bottom: 10px; gap: 12px;
+    }
+    .signal-figure .head .name {
+      font-family: var(--f-display); font-size: 13px; font-weight: 600;
+      color: var(--accent); letter-spacing: 0.04em;
+    }
+    .signal-figure .head .axis { font-family: var(--f-mono); font-size: 11px; color: var(--muted); }
+    .signal-figure img { display: block; width: 100%; height: auto; max-height: 240px; object-fit: contain; }
+
+    /* TRAJECTORIES */
+    .traj-tabs { /* 复用 signal-tabs 的样式,这里用相同的类名 */ }
+    .traj-grid {
+      display: grid;
+      gap: 16px;
+      background: transparent;
+    }
+    .traj-grid.cols-1 { grid-template-columns: 1fr; max-width: 760px; margin: 0 auto; }
+    .traj-grid.cols-2 { grid-template-columns: repeat(2, 1fr); }
+    .traj-grid.cols-4 { grid-template-columns: repeat(2, 1fr); }
+    @media (min-width: 1000px) {
+      .traj-grid.cols-4 { grid-template-columns: repeat(2, 1fr); }
+    }
+    @media (max-width: 700px) {
+      .traj-grid.cols-2,
+      .traj-grid.cols-4 { grid-template-columns: 1fr; }
+    }
+    .traj-card {
+      background: white;
+      border: 1px solid var(--hairline);
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+    }
+    .traj-card .head {
+      display: flex; align-items: baseline; justify-content: space-between;
+      gap: 12px; margin-bottom: 10px; padding: 0 4px;
+    }
+    .traj-card .head .name {
+      font-family: var(--f-display); font-size: 12px; font-weight: 600;
+      color: var(--accent); letter-spacing: 0.04em;
+    }
+    .traj-card .head .axis {
+      font-family: var(--f-mono); font-size: 10px; color: var(--muted);
+    }
+    .traj-card .gif-wrap {
+      position: relative;
+      width: 100%;
+      background: #fafaf6;
+      overflow: hidden;
+      aspect-ratio: 4 / 3;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .traj-card .gif-wrap img {
+      width: 100%; height: 100%; object-fit: contain;
+      display: block;
+    }
+    .traj-card .gif-wrap .loading {
+      position: absolute; inset: 0;
+      display: flex; align-items: center; justify-content: center;
+      font-family: var(--f-display); font-size: 11px;
+      letter-spacing: 0.12em; text-transform: uppercase;
+      color: var(--muted);
+      background: #fafaf6;
+      transition: opacity 0.3s;
+      pointer-events: none;
+    }
+    .traj-card .gif-wrap .loading.hidden { opacity: 0; }
+
+    /* COMPARE — 6-method trajectory comparison */
+    .compare-section {
+      margin-top: 0;
+    }
+    .compare-section .compare-head {
+      display: flex; align-items: baseline; justify-content: space-between;
+      gap: 16px; flex-wrap: wrap; margin-bottom: 24px;
+    }
+    .compare-section h3 {
+      font-family: var(--f-display);
+      font-size: 14px; font-weight: 600;
+      color: var(--accent); letter-spacing: 0.04em;
+    }
+    .compare-section .legend {
+      font-family: var(--f-display); font-size: 12px;
+      letter-spacing: 0.06em; color: var(--muted);
+      display: flex; gap: 18px; flex-wrap: wrap;
+    }
+    .compare-section .legend strong { color: var(--ink); font-weight: 600; margin-right: 4px; }
+    .compare-section .compare-intro {
+      font-family: var(--f-serif); font-size: 15px; line-height: 1.7;
+      color: var(--ink-soft); max-width: 880px; margin-bottom: 32px;
+    }
+    .compare-section .compare-intro strong { color: var(--accent); font-weight: 600; }
+
+    .compare-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 18px;
+    }
+    @media (max-width: 980px) { .compare-grid { grid-template-columns: repeat(2, 1fr); } }
+    @media (max-width: 600px) { .compare-grid { grid-template-columns: 1fr; } }
+
+    .compare-card {
+      background: white;
+      border: 1px solid var(--hairline);
+      padding: 14px;
+      display: flex; flex-direction: column;
+      position: relative;
+      transition: transform 0.2s, box-shadow 0.2s;
+    }
+    .compare-card:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 4px 16px rgba(20, 24, 43, 0.06);
+    }
+    .compare-card.ours {
+      border: 2px solid var(--hot);
+      background: rgba(201, 88, 48, 0.03);
+    }
+    .compare-card .badge-ours {
+      position: absolute; top: -10px; right: 14px;
+      background: var(--hot); color: white;
+      font-family: var(--f-display);
+      font-size: 10px; font-weight: 600;
+      letter-spacing: 0.18em; text-transform: uppercase;
+      padding: 4px 10px;
+    }
+    .compare-card .method-head {
+      display: flex; align-items: baseline; justify-content: space-between;
+      gap: 8px; margin-bottom: 8px; padding: 0 2px;
+    }
+    .compare-card .method-name {
+      font-family: var(--f-display); font-size: 14px; font-weight: 600;
+      color: var(--accent); letter-spacing: 0.02em;
+    }
+    .compare-card.ours .method-name { color: var(--hot); }
+    .compare-card .method-meta {
+      font-family: var(--f-mono); font-size: 11px;
+      color: var(--muted);
+    }
+    .compare-card.ours .method-meta { color: var(--hot); font-weight: 700; }
+    .compare-card .gif-wrap {
+      position: relative;
+      width: 100%;
+      background: #fafaf6;
+      aspect-ratio: 4 / 3;
+      overflow: hidden;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .compare-card .gif-wrap img {
+      width: 100%; height: 100%; object-fit: contain;
+      display: block;
+    }
+    .compare-card .gif-wrap .loading {
+      position: absolute; inset: 0;
+      display: flex; align-items: center; justify-content: center;
+      font-family: var(--f-display); font-size: 11px;
+      letter-spacing: 0.12em; text-transform: uppercase;
+      color: var(--muted);
+      background: #fafaf6;
+      transition: opacity 0.3s;
+      pointer-events: none;
+    }
+    .compare-card .gif-wrap .loading.hidden { opacity: 0; }
+    .compare-card .method-note {
+      font-family: var(--f-serif); font-size: 12px;
+      font-style: italic; color: var(--muted);
+      margin-top: 8px; padding: 0 2px;
+      line-height: 1.5;
+    }
+
+    /* CITATION */
+    .cite-block {
+      background: var(--ink); color: #f0eee8;
+      padding: 32px; font-family: var(--f-mono);
+      font-size: 13.5px; line-height: 1.7;
+      overflow-x: auto; position: relative;
+    }
+    .cite-block .copy-btn {
+      position: absolute; top: 16px; right: 16px;
+      background: rgba(255,255,255,0.1);
+      border: 1px solid rgba(255,255,255,0.2);
+      color: #f0eee8;
+      font-family: var(--f-display); font-size: 11px; font-weight: 500;
+      letter-spacing: 0.1em; text-transform: uppercase;
+      padding: 6px 14px; cursor: pointer; transition: all 0.2s;
+    }
+    .cite-block .copy-btn:hover { background: var(--hot); border-color: var(--hot); }
+    .cite-block pre { margin: 0; white-space: pre; font-family: inherit; }
+    .cite-block .key { color: var(--hot-soft); }
+    .cite-block .val { color: #d4f0d4; }
+
+    /* LINKS */
+    .links-grid {
+      display: grid; grid-template-columns: repeat(2, 1fr); gap: 0;
+      border-top: 1px solid var(--ink); border-bottom: 1px solid var(--ink);
+      margin-bottom: 36px;
+    }
+    .link-tile {
+      padding: 32px; border-right: 1px solid var(--hairline);
+      text-decoration: none; color: var(--ink);
+      transition: background 0.2s; display: block;
+    }
+    .link-tile:last-child { border-right: none; }
+    .link-tile:hover { background: var(--paper-warm); }
+    .link-tile .role {
+      font-family: var(--f-display); font-size: 11px; font-weight: 500;
+      letter-spacing: 0.15em; text-transform: uppercase;
+      color: var(--muted); margin-bottom: 12px;
+    }
+    .link-tile .name {
+      font-family: var(--f-serif); font-size: 22px; font-weight: 600;
+      color: var(--accent); letter-spacing: -0.01em;
+    }
+    .link-tile .arrow {
+      font-family: var(--f-display); font-size: 14px;
+      color: var(--hot); margin-top: 10px;
+    }
+    @media (max-width: 760px) {
+      .links-grid { grid-template-columns: 1fr; }
+      .link-tile { border-right: none; border-bottom: 1px solid var(--hairline); }
+    }
+
+    /* FOOTER */
+    footer {
+      border-top: 1px solid var(--hairline-strong);
+      padding: 36px 32px; max-width: 1180px; margin: 0 auto;
+      display: flex; justify-content: space-between; align-items: center;
+      flex-wrap: wrap; gap: 16px;
+      font-family: var(--f-display); font-size: 12px;
+      color: var(--muted); letter-spacing: 0.04em;
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+      .reveal { opacity: 0; transform: translateY(20px); transition: opacity 0.8s ease-out, transform 0.8s ease-out; }
+      .reveal.in { opacity: 1; transform: translateY(0); }
+    }
+    ::-webkit-scrollbar { width: 10px; height: 10px; }
+    ::-webkit-scrollbar-track { background: var(--paper); }
+    ::-webkit-scrollbar-thumb { background: var(--rule); border-radius: 5px; }
+    ::-webkit-scrollbar-thumb:hover { background: var(--accent); }
+    ::selection { background: var(--hot); color: white; }
+  </style>
+</head>
+
+<body>
+
+  <nav class="top">
+    <div class="wrap">
+      <div class="brand">ChebyKAN-Transformer · 室内多源融合定位</div>
+      <ul>
+        <li><a href="#data">数据</a></li>
+        <li><a href="#signals">信号</a></li>
+        <li><a href="#trajectories">轨迹</a></li>
+        <li><a href="#results">结果</a></li>
+        <li><a href="#cite">引用</a></li>
+      </ul>
+    </div>
+  </nav>
+
+  <section class="hero">
+    <div class="label">2026 · CQUPT Undergraduate Thesis</div>
+    <h1>基于智能移动终端的<br />多模态<em>室内定位</em>技术研究</h1>
+    <p class="subtitle-en">Research on Multimodal Indoor Positioning Technology Based on Intelligent Mobile Terminals — A ChebyKAN-Transformer Hybrid Model with Physics-Aware Loss Functions</p>
+
+    <div class="authors">
+      <div><span class="role">Author</span>曾数祥</div>
+      <div><span class="role">Advisor</span>张浩</div>
+      <div><span class="role">Affiliation</span>人工智能学院</div>
+    </div>
+    <div class="affil">Chongqing University of Posts and Telecommunications · Class of 2023</div>
+
+    <div class="stats">
+      <div class="stat">
+        <div class="v">0.91<sup>m</sup></div>
+        <div class="k">ADE on IMUWiFine</div>
+        <div class="note">vs. ResNet-LSTM 1.50 m</div>
+      </div>
+      <div class="stat">
+        <div class="v">1.07<sup>m</sup></div>
+        <div class="k">FDE</div>
+        <div class="note">below sub-meter</div>
+      </div>
+      <div class="stat">
+        <div class="v">5×</div>
+        <div class="k">Physics-Aware Losses</div>
+        <div class="note">速度/模值/加速度/零速/位置</div>
+      </div>
+      <div class="stat">
+        <div class="v">3</div>
+        <div class="k">Datasets Evaluated</div>
+        <div class="note">公开 + 自测</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- DATASETS -->
+  <section class="block alt" id="data">
+    <div class="inner">
+      <div class="section-head">
+        <div class="num">§ 01 — Datasets</div>
+        <h2>评估<em>数据集</em></h2>
+      </div>
+
+      <div class="dataset-grid">
+        <div class="dataset-card">
+          <div class="num">DATASET 01</div>
+          <h3>IMUWiFine</h3>
+          <div class="role">Public · Primary Benchmark</div>
+          <ul class="meta">
+            <li><span class="k">Site</span><span class="v">Nazarbayev University C4</span></li>
+            <li><span class="k">Coverage</span><span class="v">9 000 m²</span></li>
+            <li><span class="k">Trajectories</span><span class="v">120 traces</span></li>
+            <li><span class="k">Distance</span><span class="v">14.2 km</span></li>
+            <li><span class="k">Sensors</span><span class="v">IMU 9-axis + Wi-Fi 379 APs</span></li>
+            <li><span class="k">IMU Rate</span><span class="v">150 Hz</span></li>
+          </ul>
+        </div>
+
+        <div class="dataset-card">
+          <div class="num">DATASET 02</div>
+          <h3>MS Indoor Location Comp. 2.0</h3>
+          <div class="role">Public · Cross-Scenario</div>
+          <ul class="meta">
+            <li><span class="k">Site</span><span class="v">Commercial buildings (CN)</span></li>
+            <li><span class="k">Source</span><span class="v">Microsoft Research × XYZ10</span></li>
+            <li><span class="k">Scale</span><span class="v">~30 000 trajectories</span></li>
+            <li><span class="k">Modalities</span><span class="v">Wi-Fi · Mag · iBeacon · IMU</span></li>
+            <li><span class="k">Use</span><span class="v">Cross-scenario eval</span></li>
+          </ul>
+        </div>
+
+        <div class="dataset-card">
+          <div class="num">DATASET 03</div>
+          <h3>CQUPT Garage</h3>
+          <div class="role">Self-Collected · Stress Test</div>
+          <ul class="meta">
+            <li><span class="k">Site</span><span class="v">Jiangnan Campus B2 Garage</span></li>
+            <li><span class="k">Routers</span><span class="v">6× Google Nest Wifi Pro</span></li>
+            <li><span class="k">Devices</span><span class="v">Redmi Note 9 Pro · S23 · Pixel 3</span></li>
+            <li><span class="k">Challenge</span><span class="v">金属反射 · 多径严重</span></li>
+            <li><span class="k">Use</span><span class="v">Robustness test</span></li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SIGNALS (新增) -->
+  <section class="block" id="signals">
+    <div class="section-head">
+      <div class="num">§ 02 — IMU Signal Samples</div>
+      <h2><em>加速度</em> & 角速度</h2>
+    </div>
+
+    <div class="text-grid" style="margin-bottom: 40px;">
+      <div class="marker">/ Why It Matters</div>
+      <div>
+        <p>下面展示三个数据集中典型轨迹的<strong>加速度 X / Y</strong> 与 <strong>Z 轴角速度</strong> 时序——切换 tab 即可对照。三组信号在量级、噪声纹理与持续时长上的差异,直观说明了同一套模型在三个数据集上仍需保持<strong>稳健性</strong>:IMUWiFine 单位为 g、噪声密集;IMC 2.0 起始阶段含强烈冲击;Garage 段时长 150 s,对前端预处理与物理约束都构成压力测试。</p>
+      </div>
+    </div>
+
+    <div class="signal-tabs">
+      <button class="signal-tab active" data-target="sig-imuwifine">IMUWiFine<span class="badge">20 s window</span></button>
+      <button class="signal-tab" data-target="sig-imc20">MS IMC 2.0<span class="badge">25 s window</span></button>
+      <button class="signal-tab" data-target="sig-garage">CQUPT Garage<span class="badge">150 s window</span></button>
+    </div>
+
+    <div class="signal-panels">
+      <div class="signal-panel active" id="sig-imuwifine">
+        <div class="meta-line">
+          <div><strong>Dataset</strong>IMUWiFine</div>
+          <div><strong>Window</strong>20 s</div>
+          <div><strong>Acc Unit</strong>g</div>
+          <div><strong>Gyro Unit</strong>deg/s</div>
+        </div>
+        <div class="signal-row">
+          <div class="signal-figure">
+            <div class="head"><span class="name">Acceleration · X</span><span class="axis">y: g · x: t [s]</span></div>
+            <img src="images/imuwifine_acc_x.png" alt="IMUWiFine Acceleration X" loading="lazy" />
+          </div>
+          <div class="signal-figure">
+            <div class="head"><span class="name">Acceleration · Y</span><span class="axis">y: g · x: t [s]</span></div>
+            <img src="images/imuwifine_acc_y.png" alt="IMUWiFine Acceleration Y" loading="lazy" />
+          </div>
+          <div class="signal-figure">
+            <div class="head"><span class="name">Angular Velocity · Z</span><span class="axis">y: deg/s · x: t [s]</span></div>
+            <img src="images/imuwifine_gyro_z.png" alt="IMUWiFine Gyro Z" loading="lazy" />
+          </div>
+        </div>
+      </div>
+
+      <div class="signal-panel" id="sig-imc20">
+        <div class="meta-line">
+          <div><strong>Dataset</strong>MS Indoor Location Competition 2.0</div>
+          <div><strong>Window</strong>25 s</div>
+          <div><strong>Acc Unit</strong>m/s²</div>
+          <div><strong>Gyro Unit</strong>rad/s</div>
+        </div>
+        <div class="signal-row">
+          <div class="signal-figure">
+            <div class="head"><span class="name">Acceleration · X</span><span class="axis">y: m/s² · x: t [s]</span></div>
+            <img src="images/imc20_acc_x.png" alt="IMC 2.0 Acceleration X" loading="lazy" />
+          </div>
+          <div class="signal-figure">
+            <div class="head"><span class="name">Acceleration · Y</span><span class="axis">y: m/s² · x: t [s]</span></div>
+            <img src="images/imc20_acc_y.png" alt="IMC 2.0 Acceleration Y" loading="lazy" />
+          </div>
+          <div class="signal-figure">
+            <div class="head"><span class="name">Angular Velocity · Z</span><span class="axis">y: rad/s · x: t [s]</span></div>
+            <img src="images/imc20_gyro_z.png" alt="IMC 2.0 Gyro Z" loading="lazy" />
+          </div>
+        </div>
+      </div>
+
+      <div class="signal-panel" id="sig-garage">
+        <div class="meta-line">
+          <div><strong>Dataset</strong>CQUPT Garage (self-collected)</div>
+          <div><strong>Window</strong>150 s</div>
+          <div><strong>Acc Unit</strong>m/s²</div>
+          <div><strong>Gyro Unit</strong>rad/s</div>
+        </div>
+        <div class="signal-row">
+          <div class="signal-figure">
+            <div class="head"><span class="name">Acceleration · X</span><span class="axis">y: m/s² · x: t [s]</span></div>
+            <img src="images/garage_acc_x.png" alt="Garage Acceleration X" loading="lazy" />
+          </div>
+          <div class="signal-figure">
+            <div class="head"><span class="name">Acceleration · Y</span><span class="axis">y: m/s² · x: t [s]</span></div>
+            <img src="images/garage_acc_y.png" alt="Garage Acceleration Y" loading="lazy" />
+          </div>
+          <div class="signal-figure">
+            <div class="head"><span class="name">Angular Velocity · Z</span><span class="axis">y: rad/s · x: t [s]</span></div>
+            <img src="images/garage_gyro_z.png" alt="Garage Gyro Z" loading="lazy" />
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TRAJECTORIES (新增) -->
+  <section class="block alt" id="trajectories">
+    <div class="inner">
+      <div class="section-head">
+        <div class="num">§ 03 — Trajectories</div>
+        <h2>轨迹<em>预测动画</em></h2>
+      </div>
+
+      <div class="text-grid" style="margin-bottom: 40px;">
+        <div class="marker">/ Visual Evidence</div>
+        <div>
+          <p>下面是本文方法在三个数据集典型样本上的<strong>逐步预测动画</strong>:<strong>蓝色虚线</strong>是真值轨迹,<strong>红色实线</strong>是 ChebyKAN-Transformer 实时输出。切换 tab 即可观察模型在不同场景下的表现——IMUWiFine 室内走廊、CQUPT 地下停车场(Wi-Fi 稀疏 + 多径)、MS Indoor Location Comp. 2.0 跨场景商业楼宇。GIF 浏览器原生循环播放。</p>
+        </div>
+      </div>
+
+      <div class="signal-tabs" id="traj-tabs">
+        <button class="signal-tab active" data-target="traj-imuwifine">IMUWiFine<span class="badge">4 traces</span></button>
+        <button class="signal-tab" data-target="traj-garage">CQUPT Garage<span class="badge">1 trace</span></button>
+        <button class="signal-tab" data-target="traj-imc20">MS IMC 2.0<span class="badge">4 traces</span></button>
+      </div>
+
+      <div class="signal-panels">
+        <!-- IMUWiFine 默认激活,直接 src;其他 panel 用 data-src 等切换时再加载 -->
+        <div class="signal-panel active" id="traj-imuwifine">
+          <div class="meta-line">
+            <div><strong>Dataset</strong>IMUWiFine</div>
+            <div><strong>Scene</strong>大学走廊与开放区域</div>
+            <div><strong>Legend</strong><span style="color: #c95830;">— Prediction</span> · <span style="color: #1e2761;">- - Ground Truth</span></div>
+          </div>
+          <div class="traj-grid cols-4">
+            <div class="traj-card">
+              <div class="head"><span class="name">Trace 01</span><span class="axis">x, y in meters</span></div>
+              <div class="gif-wrap">
+                <div class="loading">Loading…</div>
+                <img src="images/imuwifine_traj_1.gif" alt="IMUWiFine Trajectory 1" />
+              </div>
+            </div>
+            <div class="traj-card">
+              <div class="head"><span class="name">Trace 02</span><span class="axis">x, y in meters</span></div>
+              <div class="gif-wrap">
+                <div class="loading">Loading…</div>
+                <img src="images/imuwifine_traj_2.gif" alt="IMUWiFine Trajectory 2" />
+              </div>
+            </div>
+            <div class="traj-card">
+              <div class="head"><span class="name">Trace 03</span><span class="axis">x, y in meters</span></div>
+              <div class="gif-wrap">
+                <div class="loading">Loading…</div>
+                <img src="images/imuwifine_traj_3.gif" alt="IMUWiFine Trajectory 3" />
+              </div>
+            </div>
+            <div class="traj-card">
+              <div class="head"><span class="name">Trace 04</span><span class="axis">x, y in meters</span></div>
+              <div class="gif-wrap">
+                <div class="loading">Loading…</div>
+                <img src="images/imuwifine_traj_4.gif" alt="IMUWiFine Trajectory 4" />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="signal-panel" id="traj-garage">
+          <div class="meta-line">
+            <div><strong>Dataset</strong>CQUPT Garage</div>
+            <div><strong>Scene</strong>江南分院地下停车场</div>
+            <div><strong>Challenge</strong>金属反射 · 多径严重 · 6 AP 稀疏部署</div>
+          </div>
+          <div class="traj-grid cols-1">
+            <div class="traj-card">
+              <div class="head"><span class="name">Garage Run</span><span class="axis">x, y in meters</span></div>
+              <div class="gif-wrap">
+                <div class="loading">Loading…</div>
+                <img data-src="images/garage_traj_1.gif" alt="Garage Trajectory" />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="signal-panel" id="traj-imc20">
+          <div class="meta-line">
+            <div><strong>Dataset</strong>MS Indoor Location Competition 2.0</div>
+            <div><strong>Scene</strong>跨场景商业楼宇</div>
+            <div><strong>Source</strong>Microsoft Research × XYZ10</div>
+          </div>
+          <div class="traj-grid cols-4">
+            <div class="traj-card">
+              <div class="head"><span class="name">Site 01</span><span class="axis">x, y in meters</span></div>
+              <div class="gif-wrap">
+                <div class="loading">Loading…</div>
+                <img data-src="images/imc20_traj_1.gif" alt="IMC 2.0 Trajectory Site 01" />
+              </div>
+            </div>
+            <div class="traj-card">
+              <div class="head"><span class="name">Site 02</span><span class="axis">x, y in meters</span></div>
+              <div class="gif-wrap">
+                <div class="loading">Loading…</div>
+                <img data-src="images/imc20_traj_2.gif" alt="IMC 2.0 Trajectory Site 02" />
+              </div>
+            </div>
+            <div class="traj-card">
+              <div class="head"><span class="name">Site 03</span><span class="axis">x, y in meters</span></div>
+              <div class="gif-wrap">
+                <div class="loading">Loading…</div>
+                <img data-src="images/imc20_traj_3.gif" alt="IMC 2.0 Trajectory Site 03" />
+              </div>
+            </div>
+            <div class="traj-card">
+              <div class="head"><span class="name">Site 04</span><span class="axis">x, y in meters</span></div>
+              <div class="gif-wrap">
+                <div class="loading">Loading…</div>
+                <img data-src="images/imc20_traj_4.gif" alt="IMC 2.0 Trajectory Site 04" />
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- RESULTS -->
+  <section class="block" id="results">
+    <div class="section-head">
+      <div class="num">§ 04 — Results</div>
+      <h2>同一轨迹下<em>六种方法对比</em></h2>
+    </div>
+
+      <!-- 6-method trajectory comparison -->
+      <div class="compare-section" id="compare-block">
+        <div class="compare-head">
+          <h3>同一测试轨迹 · 六种方法预测对比</h3>
+          <div class="legend">
+            <span><strong>—</strong>Ground Truth</span>
+            <span><strong>- -</strong>Predicted</span>
+            <span><strong>Step</strong>1 / 8 452</span>
+          </div>
+        </div>
+        <p class="compare-intro">
+          下面是<strong>同一条 IMUWiFine 测试轨迹</strong>在六种方法下的逐步预测动画——每个动画左上角实时显示 <strong>ADE / FDE</strong>。本文方法(<strong>Ours</strong>)以橘色高亮——它最快收敛到真值附近,长时段也保持稳定;LSTM、Transformer 在前期就明显发散;ResNet-LSTM 是基线中表现最好的,但仍可见局部偏离。
+        </p>
+
+        <div class="compare-grid">
+          <div class="compare-card">
+            <div class="method-head">
+              <span class="method-name">LSTM</span>
+              <span class="method-meta">ADE 4.81m</span>
+            </div>
+            <div class="gif-wrap">
+              <div class="loading">Loading…</div>
+              <img data-src="images/compare_lstm.gif" alt="LSTM trajectory" />
+            </div>
+            <div class="method-note">长程时序衰减明显,起步即偏离。</div>
+          </div>
+
+          <div class="compare-card">
+            <div class="method-head">
+              <span class="method-name">Transformer</span>
+              <span class="method-meta">ADE 4.39m</span>
+            </div>
+            <div class="gif-wrap">
+              <div class="loading">Loading…</div>
+              <img data-src="images/compare_transformer.gif" alt="Transformer trajectory" />
+            </div>
+            <div class="method-note">缺少物理约束,瞬时跳变剧烈。</div>
+          </div>
+
+          <div class="compare-card">
+            <div class="method-head">
+              <span class="method-name">VariFi</span>
+              <span class="method-meta">ADE 1.59m</span>
+            </div>
+            <div class="gif-wrap">
+              <div class="loading">Loading…</div>
+              <img data-src="images/compare_varifi.gif" alt="VariFi trajectory" />
+            </div>
+            <div class="method-note">变分编码改善了 Wi-Fi 建模,但仍累积漂移。</div>
+          </div>
+
+          <div class="compare-card">
+            <div class="method-head">
+              <span class="method-name">DbDIO</span>
+              <span class="method-meta">ADE 2.34m</span>
+            </div>
+            <div class="gif-wrap">
+              <div class="loading">Loading…</div>
+              <img data-src="images/compare_dbdio.gif" alt="DbDIO trajectory" />
+            </div>
+            <div class="method-note">双向 IO 处理,长程稳定性中等。</div>
+          </div>
+
+          <div class="compare-card">
+            <div class="method-head">
+              <span class="method-name">ResNet-LSTM</span>
+              <span class="method-meta">ADE 1.88m</span>
+            </div>
+            <div class="gif-wrap">
+              <div class="loading">Loading…</div>
+              <img data-src="images/compare_resnetlstm.gif" alt="ResNet-LSTM trajectory" />
+            </div>
+            <div class="method-note">基线最强者,但局部仍存在小幅偏离。</div>
+          </div>
+
+          <div class="compare-card ours">
+            <div class="badge-ours">Ours</div>
+            <div class="method-head">
+              <span class="method-name">ChebyKAN-Transformer</span>
+              <span class="method-meta">ADE 0.94m</span>
+            </div>
+            <div class="gif-wrap">
+              <div class="loading">Loading…</div>
+              <img data-src="images/compare_ours.gif" alt="Ours trajectory" />
+            </div>
+            <div class="method-note">五项物理约束 + Wi-Fi 导轨融合,贴合真值。</div>
+          </div>
+        </div>
+
+        <!-- 移除原"与上方测试集均值表"脚注 -->
+      </div>
+  </section>
+
+  <!-- RESOURCES & CITATION -->
+  <section class="block alt" id="cite">
+    <div class="inner">
+      <div class="section-head">
+        <div class="num">§ 05 — Resources</div>
+        <h2>资源与<em>引用</em></h2>
+      </div>
+
+      <div class="links-grid">
+        <a class="link-tile" href="#" onclick="return false;">
+          <div class="role">Source Code</div>
+          <div class="name">Code Repository</div>
+          <div class="arrow">— GitHub →</div>
+        </a>
+        <a class="link-tile" href="https://huggingface.co/datasets/issai/IMUWiFine" target="_blank" rel="noopener">
+          <div class="role">Dataset</div>
+          <div class="name">IMUWiFine</div>
+          <div class="arrow">— HuggingFace →</div>
+        </a>
+      </div>
+
+      <div class="cite-block">
+        <button class="copy-btn" onclick="copyCite()">Copy</button>
+        <pre id="cite-text"><span class="key">@thesis</span>{zeng<span class="key">2026chebykan</span>,
+  <span class="key">title</span>   = <span class="val">{基于智能移动终端的多模态室内定位技术研究}</span>,
+  <span class="key">author</span>  = <span class="val">{曾数祥}</span>,
+  <span class="key">advisor</span> = <span class="val">{张浩}</span>,
+  <span class="key">year</span>    = <span class="val">{2026}</span>,
+  <span class="key">school</span>  = <span class="val">{Chongqing University of Posts and Telecommunications}</span>,
+  <span class="key">type</span>    = <span class="val">{Bachelor Thesis}</span>,
+}</pre>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <div>© 2026 · Chongqing University of Posts and Telecommunications · 曾数祥</div>
+    <div>Page typeset with Source Serif 4 · Space Grotesk · JetBrains Mono</div>
+  </footer>
+
+  <script>
+    const reveals = document.querySelectorAll('.block, .hero');
+    reveals.forEach(el => el.classList.add('reveal'));
+    const io = new IntersectionObserver((entries) => {
+      entries.forEach(e => {
+        if (e.isIntersecting) {
+          e.target.classList.add('in');
+          io.unobserve(e.target);
+        }
+      });
+    }, { threshold: 0.06 });
+    reveals.forEach(el => io.observe(el));
+
+    document.querySelectorAll('.signal-tab').forEach(tab => {
+      tab.addEventListener('click', () => {
+        const targetId = tab.dataset.target;
+        // 作用域:同一个 tab group(由父元素决定),只清除本组的 active
+        const tabsContainer = tab.parentElement;
+        const panelsContainer = tabsContainer.nextElementSibling;
+        tabsContainer.querySelectorAll('.signal-tab').forEach(t => t.classList.remove('active'));
+        panelsContainer.querySelectorAll('.signal-panel').forEach(p => p.classList.remove('active'));
+        tab.classList.add('active');
+        const target = document.getElementById(targetId);
+        target.classList.add('active');
+        // 触发该 panel 内 data-src 的延迟加载
+        hydrateLazyImages(target);
+        // 如果是 trajectories 模块,切换 tab 时让该 panel 内所有 GIF 从头播放
+        if (targetId.startsWith('traj-')) {
+          restartGifsIn(target);
+        }
+      });
+    });
+
+    // 给 img.src 加一个时间戳 query,强制浏览器重新解码 GIF(从第 0 帧重新播放)
+    // GIF 字节本身从 HTTP 缓存读取,所以视觉上几乎无延迟
+    function restartGifsIn(scope) {
+      scope.querySelectorAll('img').forEach(img => {
+        // 跳过尚未水合的 data-src(还没真正加载)
+        if (img.dataset.src) return;
+        const base = img.src.split('?')[0];
+        img.src = base + '?t=' + Date.now();
+      });
+    }
+
+    // 把 data-src 提升为 src(按需加载),并在图片 load 后隐藏 Loading 指示
+    function hydrateLazyImages(scope) {
+      scope.querySelectorAll('img[data-src]').forEach(img => {
+        const realSrc = img.dataset.src;
+        img.removeAttribute('data-src');
+        img.addEventListener('load', () => {
+          const loading = img.parentElement.querySelector('.loading');
+          if (loading) loading.classList.add('hidden');
+        }, { once: true });
+        img.addEventListener('error', () => {
+          const loading = img.parentElement.querySelector('.loading');
+          if (loading) loading.textContent = 'Failed';
+        }, { once: true });
+        img.src = realSrc;
+      });
+      // 对于已经直接带 src(默认激活的 panel)的图,也要绑定 load 隐藏 loading
+      scope.querySelectorAll('img[src]:not([data-hydrated])').forEach(img => {
+        img.setAttribute('data-hydrated', '1');
+        const loading = img.parentElement.querySelector('.loading');
+        if (!loading) return;
+        if (img.complete && img.naturalWidth > 0) {
+          loading.classList.add('hidden');
+        } else {
+          img.addEventListener('load', () => loading.classList.add('hidden'), { once: true });
+          img.addEventListener('error', () => { loading.textContent = 'Failed'; }, { once: true });
+        }
+      });
+    }
+
+    // 页面加载时,对所有默认激活的 panel 做一次水合(隐藏其 Loading 指示)
+    document.querySelectorAll('.signal-panel.active').forEach(hydrateLazyImages);
+
+    // 对比 GIF 模块:进入视口时一次性触发其内部所有 GIF 的加载,并启动同步循环
+    const compareBlock = document.getElementById('compare-block');
+    if (compareBlock) {
+      let syncTimer = null;
+      let firstHydrated = false;
+
+      // 每轮播放时长:200 帧 × 10 厘秒/帧 = 20 秒,留点余量到 21 秒确保最慢那张也播完
+      const LOOP_MS = 21000;
+
+      function syncRestart() {
+        compareBlock.querySelectorAll('.compare-card img').forEach(img => {
+          if (img.dataset.src) return;          // 还没水合的跳过
+          if (!img.complete) return;            // 还在加载中的跳过(避免打断)
+          const base = img.src.split('?')[0];
+          img.src = base + '?t=' + Date.now();
+        });
+      }
+
+      function startSyncLoop() {
+        if (syncTimer) return;
+        syncTimer = setInterval(syncRestart, LOOP_MS);
+      }
+      function stopSyncLoop() {
+        if (!syncTimer) return;
+        clearInterval(syncTimer);
+        syncTimer = null;
+      }
+
+      // 进入视口:首次触发加载;再次进入时(滚回来)重置一次并恢复定时器
+      const compareIO = new IntersectionObserver((entries) => {
+        entries.forEach(e => {
+          if (e.isIntersecting) {
+            if (!firstHydrated) {
+              hydrateLazyImages(compareBlock);
+              firstHydrated = true;
+              // 等所有图片加载完后再启动同步循环
+              const imgs = Array.from(compareBlock.querySelectorAll('.compare-card img'));
+              let pending = imgs.length;
+              imgs.forEach(img => {
+                if (img.complete && img.naturalWidth > 0) { pending--; }
+                else { img.addEventListener('load', () => { if (--pending === 0) { syncRestart(); startSyncLoop(); } }, { once: true }); }
+              });
+              if (pending === 0) { syncRestart(); startSyncLoop(); }
+            } else {
+              syncRestart();
+              startSyncLoop();
+            }
+          } else {
+            stopSyncLoop();   // 滚出视口暂停同步,省 CPU
+          }
+        });
+      }, { rootMargin: '200px 0px', threshold: 0 });
+      compareIO.observe(compareBlock);
+    }
+
+    function copyCite() {
+      const text = document.getElementById('cite-text').innerText;
+      navigator.clipboard.writeText(text).then(() => {
+        const btn = document.querySelector('.copy-btn');
+        const orig = btn.textContent;
+        btn.textContent = 'Copied!';
+        setTimeout(() => btn.textContent = orig, 1600);
+      });
+    }
+  </script>
+</body>
+</html>
